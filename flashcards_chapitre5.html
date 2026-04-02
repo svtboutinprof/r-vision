@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Flashcards — Chapitre 5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a22;
+    --surface2: #22222e;
+    --border: rgba(255,255,255,0.08);
+    --accent: #7c6ef5;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --text: #f0eeff;
+    --muted: rgba(240,238,255,0.45);
+    --card-h: 340px;
+    --radius: 20px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px 12px;
+    flex-shrink: 0;
+  }
+  .chapter-tag {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    background: rgba(124,110,245,.15);
+    border: 1px solid rgba(124,110,245,.25);
+    border-radius: 99px;
+    padding: 4px 12px;
+  }
+  .counter {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  /* ── Progress ── */
+  .progress-wrap {
+    padding: 0 20px;
+    flex-shrink: 0;
+  }
+  .progress-bar {
+    height: 3px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px;
+    transition: width .4s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── Score dots ── */
+  .dots-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 20px 4px;
+    flex-wrap: wrap;
+  }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--surface2);
+    transition: background .3s;
+    flex-shrink: 0;
+  }
+  .dot.ok { background: var(--green); }
+  .dot.ko { background: var(--red); }
+  .dot.cur { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+
+  /* ── Card area ── */
+  .deck {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 20px;
+    perspective: 1000px;
+    overflow: hidden;
+  }
+
+  .card-outer {
+    width: 100%;
+    max-width: 420px;
+    height: var(--card-h);
+    position: relative;
+    cursor: pointer;
+  }
+
+  .card-inner {
+    width: 100%; height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform .5s cubic-bezier(.4,0,.2,1);
+  }
+  .card-inner.flipped { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .card-front {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .card-back {
+    background: var(--surface2);
+    border: 1px solid rgba(124,110,245,.25);
+    transform: rotateY(180deg);
+  }
+
+  .card-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+  }
+  .card-back .card-label {
+    color: var(--accent2);
+    border-color: rgba(124,110,245,.3);
+  }
+
+  .card-text {
+    font-size: clamp(15px, 4vw, 17px);
+    line-height: 1.55;
+    color: var(--text);
+    font-weight: 400;
+  }
+  .card-front .card-text { font-family: 'Lora', serif; font-style: italic; }
+  .card-back .card-text { font-weight: 500; font-size: clamp(14px, 3.8vw, 16px); }
+
+  .card-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── Swipe indicator ── */
+  .swipe-guide {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 4px 20px 8px;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .swipe-guide span { display: flex; align-items: center; gap: 5px; }
+
+  /* ── Action buttons ── */
+  .actions {
+    display: flex;
+    gap: 14px;
+    padding: 8px 20px 24px;
+    flex-shrink: 0;
+  }
+  .btn {
+    flex: 1;
+    height: 54px;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Sora', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform .12s, opacity .12s;
+    -webkit-appearance: none;
+  }
+  .btn:active { transform: scale(.96); opacity: .85; }
+  .btn-flip {
+    background: var(--accent);
+    color: #fff;
+    flex: 2;
+    letter-spacing: .02em;
+  }
+  .btn-ko {
+    background: rgba(248,113,113,.12);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,.25);
+  }
+  .btn-ok {
+    background: rgba(52,211,153,.12);
+    color: var(--green);
+    border: 1px solid rgba(52,211,153,.25);
+  }
+
+  /* ── Score bar ── */
+  .score-bar {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    padding: 0 20px 6px;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .score-bar b { font-weight: 600; }
+  .score-bar .s-ok b { color: var(--green); }
+  .score-bar .s-ko b { color: var(--red); }
+
+  /* ── Finish screen ── */
+  .finish {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding: 32px 24px;
+    text-align: center;
+    gap: 16px;
+  }
+  .finish.show { display: flex; }
+  .finish-emoji { font-size: 60px; line-height: 1; }
+  .finish h2 { font-size: 26px; font-weight: 700; }
+  .finish p { color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .finish-scores {
+    display: flex;
+    gap: 28px;
+    margin: 8px 0;
+  }
+  .fscore { text-align: center; }
+  .fscore-num { font-size: 36px; font-weight: 700; }
+  .fscore-num.ok { color: var(--green); }
+  .fscore-num.ko { color: var(--red); }
+  .fscore-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .btn-restart {
+    margin-top: 8px;
+    padding: 14px 36px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Sora', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .12s;
+  }
+  .btn-restart:active { transform: scale(.96); }
+
+  /* slide animation */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(40px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .card-outer { animation: slideIn .28s ease both; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="chapter-tag">Chapitre 5</div>
+  <div class="counter" id="counter">1 / 60</div>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-bar"><div class="progress-fill" id="progress" style="width:1.7%"></div></div>
+</div>
+
+<div class="dots-row" id="dots"></div>
+
+<div class="score-bar">
+  <span class="s-ok">Connus : <b id="ok-n">0</b></span>
+  <span class="s-ko">À revoir : <b id="ko-n">0</b></span>
+</div>
+
+<div class="deck" id="deck">
+  <div class="card-outer" id="card-outer" onclick="flip()">
+    <div class="card-inner" id="card-inner">
+      <div class="card-face card-front">
+        <div class="card-label">Question</div>
+        <div class="card-text" id="q-text"></div>
+        <div class="card-hint">Toucher pour révéler</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="card-label">Réponse</div>
+        <div class="card-text" id="a-text"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="swipe-guide" id="swipe-guide">
+  <span>← Glisse à gauche : je ne savais pas</span>
+  <span>Glisse à droite : je savais →</span>
+</div>
+
+<div class="actions" id="actions">
+  <button class="btn btn-ko" id="btn-ko" onclick="answer(false)" style="display:none">✗ Non</button>
+  <button class="btn btn-flip" id="btn-flip" onclick="flip()">Voir la réponse</button>
+  <button class="btn btn-ok" id="btn-ok" onclick="answer(true)" style="display:none">✓ Oui</button>
+</div>
+
+<div class="finish" id="finish">
+  <div class="finish-emoji">🎉</div>
+  <h2>Bravo !</h2>
+  <p>Tu as révisé toutes les notions<br>du Chapitre 5.</p>
+  <div class="finish-scores">
+    <div class="fscore"><div class="fscore-num ok" id="f-ok">0</div><div class="fscore-label">Connus</div></div>
+    <div class="fscore"><div class="fscore-num ko" id="f-ko">0</div><div class="fscore-label">À revoir</div></div>
+  </div>
+  <button class="btn-restart" onclick="restart()">Recommencer</button>
+</div>
+
+<script>
+const ALL = [
+  // From Fiche mémo
+  ["Chez un embryon, qu'est-ce qu'une gonade indifférenciée ?","Un organe qui, selon les gènes portés par les chromosomes, va se différencier soit en ovaire soit en testicule."],
+  ["Quelle structure des testicules produit la testostérone ?","Les cellules interstitielles entre les tubes séminifères."],
+  ["Citer plusieurs composantes de la sexualité humaine.","Le sexe biologique, l'orientation sexuelle, le plaisir, la reproduction, l'identité de genre, les rôles sexuels."],
+  ["Qu'est-ce qu'une personne transgenre ?","Personne chez qui l'identité de genre est différente du sexe assigné à la naissance."],
+  ["Qu'est-ce que le sexe biologique ?","Différences anatomiques, physiologiques et chromosomiques entre mâles et femelles, déclenchées par l'expression du gène SrY."],
+  ["Citer les deux types de gonades.","Testicules et ovaires. D'abord indifférenciées, elles se différencient après l'expression du gène SrY."],
+  ["Qu'est-ce qu'une hormone ? Citer des exemples.","Molécule libérée par un organe, véhiculée par le sang, agissant sur un organe cible. Ex : testostérone, œstrogènes, progestérone."],
+  ["Qu'est-ce que la puberté ?","Période de la vie durant laquelle l'appareil reproducteur devient fonctionnel."],
+  ["Qu'est-ce qui provoque le déclenchement des règles ?","La chute du taux de progestérone et d'œstrogènes dans le sang."],
+  // From CSV
+  ["Quelles sont les deux fonctions principales des testicules ?","Produire des spermatozoïdes et produire de la testostérone."],
+  ["Quelle est la nature biologique des spermatozoïdes ?","Ce sont des cellules."],
+  ["Quelle est la nature chimique de la testostérone ?","C'est une molécule (hormone)."],
+  ["L'activité des testicules est-elle cyclique ou constante ?","Elle est constante."],
+  ["Quelles cellules spécifiques produisent la testostérone ?","Les cellules de Leydig."],
+  ["À quelle concentration la testostérone est-elle produite par les cellules de Leydig ?","À une concentration constante."],
+  ["Quelle hormone stimule la production de spermatozoïdes par les tubes séminifères ?","La testostérone."],
+  ["Où sont produits les spermatozoïdes au sein du testicule ?","Dans les tubes séminifères."],
+  ["Quel est le rôle de la testostérone concernant l'apparence physique masculine ?","Elle développe et maintient les caractères sexuels secondaires."],
+  ["De quoi se compose le complexe hypothalamo-hypophysaire ?","De l'hypothalamus et de l'hypophyse."],
+  ["Où se situe le complexe hypothalamo-hypophysaire ?","À la base du cerveau."],
+  ["Quelle structure produit la neurohormone GnRH ?","L'hypothalamus."],
+  ["Comment appelle-t-on la substance GnRH produite par l'hypothalamus ?","Une neurohormone."],
+  ["Quelle est la fonction de la GnRH vis-à-vis de l'hypophyse ?","Elle stimule la sécrétion des hormones LH et FSH."],
+  ["Quelles sont les deux hormones sécrétées par l'hypophyse ?","La LH et la FSH."],
+  ["Quel est l'effet de l'hormone LH sur les testicules ?","Elle stimule la sécrétion de testostérone."],
+  ["Quel est l'effet de l'hormone FSH sur les testicules ?","Elle active la spermatogenèse."],
+  ["Définition : Spermatogenèse","La production de spermatozoïdes."],
+  ["Comment les hormones LH et FSH sont-elles transportées jusqu'aux testicules ?","Par la circulation sanguine."],
+  ["Quels sont les organes cibles des hormones LH et FSH ?","Les testicules."],
+  ["Que se passe-t-il si le taux de testostérone augmente trop dans le sang ?","L'activité du complexe hypothalamo-hypophysaire ralentit."],
+  ["Comment nomme-t-on le mécanisme où la testostérone freine le complexe hypothalamo-hypophysaire ?","Un rétro-contrôle négatif."],
+  ["La testostérone est produite par les cellules de _____.","Leydig."],
+  ["La production de spermatozoïdes a lieu dans les tubes _____.","Séminifères."],
+  ["La LH et la FSH sont sécrétées par l'_____.","Hypophyse."],
+  ["L'hypothalamus produit la _____, qui stimule l'hypophyse.","GnRH."],
+  ["L'hormone hypophysaire qui stimule spécifiquement la sécrétion de testostérone est la _____.","LH."],
+  ["L'hormone hypophysaire qui active la spermatogenèse est la _____.","FSH."],
+  ["Le complexe hypothalamo-hypophysaire est situé à la _____ du cerveau.","Base."],
+  ["La testostérone agit par rétro-contrôle _____ sur le complexe hypothalamo-hypophysaire.","Négatif."],
+  ["Concept : Organe cible","Organe sur lequel agit une hormone spécifique transportée par le sang."],
+  ["Quel organe produit les spermatozoïdes ?","Le testicule."],
+  ["Quelle est la conséquence physique de la production constante de testostérone ?","Le maintien des caractères sexuels secondaires."],
+  ["L'_____ produit une neurohormone, la GnRH.","Hypothalamus."],
+  ["Vrai ou Faux : La testostérone n'agit que sur les caractères sexuels secondaires.","Faux — elle stimule aussi la production de spermatozoïdes."],
+  ["La GnRH agit sur quel organe ?","L'hypophyse."],
+  ["Pourquoi les hormones sont-elles déversées dans la circulation sanguine ?","Pour pouvoir atteindre leurs organes cibles."],
+  ["Si le taux de testostérone diminue, le rétro-contrôle négatif est-il levé ou renforcé ?","Il est levé (le ralentissement diminue)."],
+  ["Quel est l'effet de la FSH sur les tubes séminifères ?","Elle active la spermatogenèse."],
+  ["Quel type de contrôle le taux de testostérone exerce-t-il sur le cerveau ?","Un rétro-contrôle négatif."],
+  ["Les caractères sexuels secondaires sont maintenus par la _____.","Testostérone."],
+  ["La GnRH est une _____, car elle est produite par des neurones de l'hypothalamus.","Neurohormone."],
+  ["Quelle hormone relie directement l'hypothalamus à l'hypophyse ?","La GnRH."],
+  ["Quelle hormone stimule indirectement la spermatogenèse via la sécrétion de testostérone ?","La LH."],
+  ["La sécrétion de GnRH par l'hypothalamus est stimulée ou ralentie par la testostérone ?","Ralentie (via le rétro-contrôle négatif)."],
+  ["Dans le système reproducteur masculin, quel est l'organe cible principal de la LH et de la FSH ?","Le testicule."],
+  ["Le rétro-contrôle négatif s'exerce quand le taux de testostérone _____ trop.","Augmente."],
+  ["Quel ensemble régule l'activité des testicules depuis le cerveau ?","Le complexe hypothalamo-hypophysaire."],
+  ["La production de spermatozoïdes est appelée la _____.","Spermatogenèse."],
+  ["Quel est l'impact de la testostérone sur le complexe hypothalamo-hypophysaire ?","Elle le ralentit par rétro-contrôle négatif quand son taux est trop élevé."],
+  ["Quelle hormone hypophysaire a pour cible les cellules de Leydig ?","La LH."],
+];
+
+let idx = 0, flipped = false;
+let results = new Array(ALL.length).fill(null);
+let okN = 0, koN = 0;
+
+const qEl = document.getElementById('q-text');
+const aEl = document.getElementById('a-text');
+const inner = document.getElementById('card-inner');
+const counterEl = document.getElementById('counter');
+const progressEl = document.getElementById('progress');
+const dotsEl = document.getElementById('dots');
+const btnFlip = document.getElementById('btn-flip');
+const btnOk = document.getElementById('btn-ok');
+const btnKo = document.getElementById('btn-ko');
+const okNEl = document.getElementById('ok-n');
+const koNEl = document.getElementById('ko-n');
+const finishEl = document.getElementById('finish');
+const deckEl = document.getElementById('deck');
+const actionsEl = document.getElementById('actions');
+const swipeEl = document.getElementById('swipe-guide');
+
+function buildDots() {
+  dotsEl.innerHTML = '';
+  ALL.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === idx ? ' cur' : results[i] === true ? ' ok' : results[i] === false ? ' ko' : '');
+    dotsEl.appendChild(d);
+  });
+}
+
+function show() {
+  flipped = false;
+  inner.classList.remove('flipped');
+  qEl.textContent = ALL[idx][0];
+  aEl.textContent = ALL[idx][1];
+  counterEl.textContent = (idx + 1) + ' / ' + ALL.length;
+  progressEl.style.width = ((idx + 1) / ALL.length * 100).toFixed(1) + '%';
+  btnFlip.style.display = '';
+  btnOk.style.display = 'none';
+  btnKo.style.display = 'none';
+  buildDots();
+}
+
+function flip() {
+  if (flipped) return;
+  flipped = true;
+  inner.classList.add('flipped');
+  btnFlip.style.display = 'none';
+  btnOk.style.display = '';
+  btnKo.style.display = '';
+}
+
+function answer(ok) {
+  results[idx] = ok;
+  if (ok) { okN++; okNEl.textContent = okN; }
+  else { koN++; koNEl.textContent = koN; }
+  idx++;
+  if (idx >= ALL.length) { showFinish(); return; }
+  const outer = document.getElementById('card-outer');
+  outer.style.animation = 'none';
+  void outer.offsetWidth;
+  outer.style.animation = 'slideIn .28s ease both';
+  show();
+}
+
+function showFinish() {
+  deckEl.style.display = 'none';
+  actionsEl.style.display = 'none';
+  swipeEl.style.display = 'none';
+  document.getElementById('f-ok').textContent = okN;
+  document.getElementById('f-ko').textContent = koN;
+  finishEl.classList.add('show');
+}
+
+function restart() {
+  idx = 0; okN = 0; koN = 0;
+  results = new Array(ALL.length).fill(null);
+  okNEl.textContent = 0; koNEl.textContent = 0;
+  deckEl.style.display = '';
+  actionsEl.style.display = '';
+  swipeEl.style.display = '';
+  finishEl.classList.remove('show');
+  show();
+}
+
+// Touch swipe support
+let touchStartX = 0, touchStartY = 0;
+const cardOuter = document.getElementById('card-outer');
+cardOuter.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, {passive: true});
+cardOuter.addEventListener('touchend', e => {
+  if (!flipped) { flip(); return; }
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+    answer(dx > 0);
+  }
+}, {passive: true});
+
+show();
+</script>
+</body>
+</html>
